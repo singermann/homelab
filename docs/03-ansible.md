@@ -126,6 +126,45 @@ Die erste Ausführung hat Abweichungen aus der Handarbeit sichtbar gemacht – z
 - Eine Rolle kann mehrere Betriebssysteme bedienen; Unterschiede stecken in getrennten Task-Dateien.
 - Ansible setzt beim Kopieren das passende SELinux-Label – das `mv`-Problem aus Woche 7 tritt nicht auf.
 
-## Woche 11 – Ansible Vault und Gesamttest
+## Woche 11 – Gesamttest & Ansible Vault ✅
 
-_folgt_
+### Gesamttest: frische VM in einem Durchlauf
+
+Eine neue VM (`test-fresh`) aus dem Debian-Template, eingetragen ins Inventory, dann:
+
+```bash
+ansible-playbook playbooks/site.yml --limit test-fresh.fritz.box
+```
+
+| | Ergebnis |
+|---|---|
+| 1. Lauf | `changed=13`, `failed=0`, **1 min 2 s** |
+| 2. Lauf | `changed=0` |
+| Gegenproben | `permitrootlogin no`, `gssapiauthentication no`, nftables + homelab-health.timer `active`, Zeitzone Europe/Berlin |
+| Gesamtzeit ab `qm clone` | ca. 11 min 40 s (Ziel < 10 min knapp verfehlt) |
+
+**Erkenntnis:** Ansible braucht nur eine Minute. Die restliche Zeit ging für Handarbeit **vor** Ansible drauf: IP in der FritzBox suchen, Hostname setzen, Neustart, Host-Schlüssel bestätigen (`Host key verification failed` beim ersten Kontakt). → Verbesserung: cloud-init setzt Hostname und Schlüssel direkt beim Klonen.
+
+### Ansible Vault
+
+Geheimnisse liegen verschlüsselt im Repo, das Passwort nur im Container:
+
+| Datei | Inhalt |
+|---|---|
+| `~/.ansible/vault_pass` (nicht im Repo, `chmod 600`) | Vault-Passwort, zusätzlich im Passwortmanager |
+| `ansible.cfg` | `vault_password_file = ~/.ansible/vault_pass` |
+| `group_vars/all/main.yml` | offene Variablen, verweist auf `vault_*` |
+| `group_vars/all/vault.yml` | verschlüsselt (`$ANSIBLE_VAULT;1.1;AES256`) |
+
+```bash
+ansible-vault edit group_vars/all/vault.yml   # Geheimnis ändern
+ansible-vault view group_vars/all/vault.yml   # anzeigen
+```
+
+Konvention: Geheime Variablen heißen `vault_…` und werden in `main.yml` auf einen lesbaren Namen gemappt. So sieht man im Klartext, *welche* Geheimnisse es gibt, aber nicht ihren Wert.
+
+### Gelernt
+
+- Ein Playbook für alles: eine frische VM ist in einer Minute im Zielzustand, identisch zu den handgebauten.
+- Der Engpass ist jetzt die Bereitstellung der VM, nicht mehr die Konfiguration.
+- Vault-Dateien sind sicher im öffentlichen Repo – solange das Passwort nie dort landet.

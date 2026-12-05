@@ -7,3 +7,6 @@ base_packages:
   - tree
   - bash-completion
 system_timezone: Europe/Berlin
+
+# Geheimnisse liegen verschlüsselt in vault.yml
+demo_secret: "{{ vault_demo_secret }}"
